@@ -1,6 +1,6 @@
 # Bagelworld
 
-A 2D pixel-art island RPG. **Play it in your browser:** https://fish1337prog.github.io/Bagelworld/
+A 2D pixel-art island RPG. **Play it in your browser:** https://fish1337prog.github.io/bagelworld/
 
 This repository only holds the published WebGL build (served by GitHub Pages). It is
 replaced on every deploy; do not edit it by hand.
