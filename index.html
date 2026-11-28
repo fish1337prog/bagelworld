@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bagelworld</title>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d1a24; }
+      /* The game renders pixel art at low resolution; keep browser upscaling crisp. */
+      #unity-canvas { display: block; width: 100%; height: 100%; outline: none;
+                      image-rendering: pixelated; image-rendering: crisp-edges; background: #1d1a24; }
+      #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+                 justify-content: center; gap: 12px; color: #f2c94c; font: bold 18px monospace; }
+      #loading-bar { width: 240px; height: 10px; border: 2px solid #574052; background: #2a1f2d; }
+      #loading-fill { width: 0; height: 100%; background: #f2c94c; }
+      #error { display: none; position: fixed; left: 50%; top: 16px; transform: translateX(-50%);
+               max-width: 80%; padding: 10px 14px; background: #7a2b2b; color: #fff;
+               font: 14px sans-serif; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">
+      <div>Bagelworld</div>
+      <div id="loading-bar"><div id="loading-fill"></div></div>
+    </div>
+    <div id="error"></div>
+    <script src="Build/db4e6ef7b713c62cc7403330f10be609.loader.js"></script>
+    <script>
+      var canvas = document.querySelector("#unity-canvas");
+      // Keyboard input goes to the game once the player clicks it.
+      canvas.addEventListener("pointerdown", function () { canvas.focus(); });
+
+      function showError(message) {
+        var el = document.querySelector("#error");
+        el.textContent = message;
+        el.style.display = "block";
+      }
+
+      createUnityInstance(canvas, {
+        arguments: [],
+        dataUrl: "Build/4dbbd6c89e11c175901780eb1f619894.data.unityweb",
+        frameworkUrl: "Build/49623f0787ab6065c40e8df845a8ac17.framework.js.unityweb",
+        codeUrl: "Build/527e6b87fa8f3ea046c9daba68d339f4.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Bagelworld",
+        productName: "Bagelworld",
+        productVersion: "0.2.0",
+        // Render at CSS-pixel resolution. The game is pixel art at 480x270, so a high-DPI
+        // backbuffer adds no detail, and with devicePixelRatio != 1 UI Toolkit pointer
+        // positions are scaled wrongly in WebGL (inventory slots under the cursor miss).
+        devicePixelRatio: 1,
+        showBanner: function (message, type) {
+          if (type === "error") showError(message);
+          else console.log("[banner] " + message);
+        },
+      }, function (progress) {
+        document.querySelector("#loading-fill").style.width = Math.round(progress * 100) + "%";
+      }).then(function () {
+        document.querySelector("#loading").style.display = "none";
+        canvas.focus();
+      }).catch(function (message) {
+        showError(message);
+      });
+    </script>
+  </body>
+</html>
