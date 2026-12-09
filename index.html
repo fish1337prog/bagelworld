@@ -5,19 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Bagelworld</title>
     <style>
-      /* Pixelify Sans, SIL Open Font License 1.1 (see Assets/UI/Fonts/PixelifySans-OFL.txt). */
-      @font-face { font-family: "Pixelify Sans"; src: url("TemplateData/PixelifySans.ttf") format("truetype"); }
+      /* Bagel Blackletter, the game's own pixel font (tools/fonts/blackletter.py). */
+      @font-face { font-family: "Bagel Blackletter"; src: url("TemplateData/BagelBlackletter.ttf") format("truetype"); }
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d1a24; }
       /* The game renders pixel art at low resolution; keep browser upscaling crisp. */
       #unity-canvas { display: block; width: 100%; height: 100%; outline: none;
                       image-rendering: pixelated; image-rendering: crisp-edges; background: #1d1a24; }
       #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-                 justify-content: center; gap: 12px; color: #f2c94c; font: 22px "Pixelify Sans", monospace; }
+                 justify-content: center; gap: 12px; color: #f2c94c; font: 22px "Bagel Blackletter", monospace; }
       #loading-bar { width: 240px; height: 10px; border: 2px solid #574052; background: #2a1f2d; }
       #loading-fill { width: 0; height: 100%; background: #f2c94c; }
       #error { display: none; position: fixed; left: 50%; top: 16px; transform: translateX(-50%);
                max-width: 80%; padding: 10px 14px; background: #7a2b2b; color: #fff;
-               font: 16px "Pixelify Sans", sans-serif; border-radius: 4px; }
+               font: 22px "Bagel Blackletter", sans-serif; border-radius: 4px; }
     </style>
   </head>
   <body>
@@ -27,7 +27,7 @@
       <div id="loading-bar"><div id="loading-fill"></div></div>
     </div>
     <div id="error"></div>
-    <script src="Build/8ec3dc5287adce7c451fd1aa36df8390.loader.js"></script>
+    <script src="Build/9ed7f514c79d78d796586206fae69029.loader.js"></script>
     <script>
       var canvas = document.querySelector("#unity-canvas");
       // Keyboard input goes to the game once the player clicks it.
@@ -41,9 +41,9 @@
 
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/fc133490d8c5f9cc17fcca26f507d75b.data.unityweb",
-        frameworkUrl: "Build/cbefe0cef75fa7a53c1ab1a97ba94e16.framework.js.unityweb",
-        codeUrl: "Build/07b9fbd6822c82b502ab076f1b83001f.wasm.unityweb",
+        dataUrl: "Build/80782599f258c5b0195c47332695e447.data.unityweb",
+        frameworkUrl: "Build/394da60b4b14f1313a579bc36a8f1667.framework.js.unityweb",
+        codeUrl: "Build/cd319e422fdb4f0d2025cd3d0ed312c8.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Bagelworld",
         productName: "Bagelworld",
