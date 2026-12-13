@@ -4,21 +4,39 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Bagelworld</title>
+    <script>
+      // The boot screen shows the place the last visit ended in (a UI hint the page keeps in localStorage,
+      // not game state); Fablewick on a first visit. Preloaded so it is there with the first paint.
+      var BW_SCENE = "Hub";
+      try { BW_SCENE = window.localStorage.getItem("bagelworld.lastScene") || "Hub"; } catch (e) {}
+      var BW_ART = { "Hub": "bg_hub.png", "StartingIsland": "bg_island.png" }[BW_SCENE] || "bg_fallback.png";
+      document.write('<link rel="preload" as="image" href="TemplateData/loading/' + BW_ART + '">');
+    </script>
     <style>
-      /* Bagel Blackletter, the game's own pixel font (tools/fonts/blackletter.py). */
+      /* The game's own pixel fonts (tools/fonts): Bagel Blackletter for the title, Bagel Sans for the rest. */
       @font-face { font-family: "Bagel Blackletter"; src: url("TemplateData/BagelBlackletter.ttf") format("truetype"); }
-      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d1a24; }
+      @font-face { font-family: "Bagel Sans"; src: url("TemplateData/BagelSans.ttf") format("truetype"); }
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #10141f; }
       /* The game renders pixel art at low resolution; keep browser upscaling crisp. */
       #unity-canvas { display: block; width: 100%; height: 100%; outline: none;
-                      image-rendering: pixelated; image-rendering: crisp-edges; background: #1d1a24; }
-      /* Opaque, so the half-built first frames behind it never show; it fades out when the game says it's ready. */
-      #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-                 justify-content: center; gap: 12px; color: #f2c94c; font: 22px "Bagel Blackletter", monospace;
-                 background: #1d1a24; transition: opacity 0.4s; }
+                      image-rendering: pixelated; image-rendering: crisp-edges; background: #10141f; }
+      /* The boot loading screen (docs/LOADING_SCREEN_PLAN.md), laid out like the game's travel screen on a
+         640x360 art-pixel grid (tools/ui/loading_look.py); layout() places everything at whole screen pixels.
+         Opaque, so the half-built first frames behind it never show; it fades out when the game says it's ready. */
+      #loading { position: fixed; inset: 0; overflow: hidden; background: #10141f; transition: opacity 0.4s; }
       #loading.done { opacity: 0; pointer-events: none; }
-      #loading-stage { font-size: 16px; color: #c9b8a6; min-height: 20px; }
-      #loading-bar { width: 240px; height: 10px; border: 2px solid #574052; background: #2a1f2d; }
-      #loading-fill { width: 0; height: 100%; background: #f2c94c; }
+      #loading > * { position: absolute; margin: 0; padding: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+      #ld-art { background: #10141f no-repeat; background-size: 100% 100%; }
+      .ld-band { background-repeat: repeat-x; }
+      #ld-band-top { background-image: url("TemplateData/loading/band_top.png"); }
+      #ld-band-bottom { background-image: url("TemplateData/loading/band_bottom.png"); }
+      #ld-pip-plate { background: rgba(16, 20, 31, 0.72); }
+      .ld-text { white-space: nowrap; text-align: center; font-family: "Bagel Sans", monospace; color: #ad7757;
+                 -webkit-font-smoothing: none; font-smooth: never; font-kerning: none; }
+      #ld-title { font-family: "Bagel Blackletter", serif; color: #e8c170; }
+      #ld-version { text-align: right; color: #819796; }
+      .ld-glow { animation: ld-pulse 1.57s ease-in-out infinite; }
+      @keyframes ld-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
       #error { display: none; position: fixed; left: 50%; top: 16px; transform: translateX(-50%);
                max-width: 80%; padding: 10px 14px; background: #7a2b2b; color: #fff;
                font: 22px "Bagel Blackletter", sans-serif; border-radius: 4px; }
@@ -27,13 +45,108 @@
   <body>
     <canvas id="unity-canvas" tabindex="-1"></canvas>
     <div id="loading">
-      <div>Bagelworld</div>
-      <div id="loading-bar"><div id="loading-fill"></div></div>
-      <div id="loading-stage">Downloading</div>
+      <div id="ld-art"></div>
+      <div id="ld-band-top" class="ld-band"></div>
+      <div id="ld-band-bottom" class="ld-band"></div>
+      <img id="ld-orn-top" src="TemplateData/loading/ornament_top.png" alt="">
+      <img id="ld-orn-bottom" src="TemplateData/loading/ornament_bottom.png" alt="">
+      <img id="ld-plate" src="TemplateData/loading/tip_plate.png" alt="">
+      <div id="ld-tip" class="ld-text"></div>
+      <div id="ld-pip-plate"></div>
+      <div id="ld-title" class="ld-text">Bagelworld</div>
+      <div id="ld-version" class="ld-text">v0.3.5</div>
     </div>
     <div id="error"></div>
-    <script src="Build/02a0a35fa410f1bd1d60151bc96017dd.loader.js"></script>
+    <script src="TemplateData/loading/tips.js"></script>
+    <script src="Build/3d7e202fddbdf1acbd67758fc0f78b02.loader.js"></script>
     <script>
+      // ---------- The boot screen ----------
+      // Five pips, each a real stage: 1 download, 2 engine start, 3 scene load, 4 world build (SceneBusy),
+      // 5 ready. Stages 3 and 4 come from the game (Bagelworld_LoadStage in Assets/Plugins/WebGL/BagelworldLoading.jslib,
+      // sent by LoadingScreenSignal); the last lights only when the game calls window.bagelworldGameReady.
+      var PIPS = 5, ART_W = 640, ART_H = 360;
+      var screenEl = document.querySelector("#loading");
+      var art = document.querySelector("#ld-art");
+      var title = document.querySelector("#ld-title");
+      var tipEl = document.querySelector("#ld-tip");
+      var version = document.querySelector("#ld-version");
+      var pips = [], glows = [], lit = 0;
+      art.style.backgroundImage = 'url("TemplateData/loading/' + BW_ART + '")';
+      for (var i = 0; i < PIPS; i++) {
+        var g = document.createElement("img"); g.className = "ld-glow"; g.alt = ""; g.src = "TemplateData/loading/pip_glow.png";
+        var p = document.createElement("img"); p.alt = ""; p.src = "TemplateData/loading/pip_dark.png";
+        screenEl.insertBefore(g, title); screenEl.insertBefore(p, title);
+        glows.push(g); pips.push(p);
+      }
+
+      // A tip: one tagged for the place being loaded (its waypoint id) or a general one.
+      (function () {
+        var tag = { "Hub": "fablewick", "StartingIsland": "island" }[BW_SCENE] || "";
+        var pool = (window.bagelworldTips || []).filter(function (t) { return t.tag === "" || t.tag === tag; });
+        tipEl.textContent = pool.length ? pool[Math.floor(Math.random() * pool.length)].text : "";
+        if (!pool.length) document.querySelector("#ld-plate").style.display = "none";
+      })();
+
+      function place(el, x, y, w, h) {
+        el.style.left = x + "px"; el.style.top = y + "px"; el.style.width = w + "px"; el.style.height = h + "px";
+      }
+      function outline(el, k) {
+        var s = [];
+        for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++)
+          if (dx || dy) s.push((dx * k) + "px " + (dy * k) + "px 0 #241527");
+        el.style.textShadow = s.join(", ");
+      }
+      function text(el, x, y, w, h, size, k) {
+        place(el, x, y, w, h);
+        el.style.fontSize = size + "px"; el.style.lineHeight = h + "px";
+        outline(el, k);
+      }
+      // Everything in screen pixels on the art grid: u screen px per art px (whole numbers only).
+      function layout() {
+        var W = window.innerWidth, H = window.innerHeight;
+        var u = Math.max(1, Math.floor(Math.min(W / ART_W, H / ART_H)));
+        var a = Math.max(u, Math.ceil(Math.max(W / ART_W, H / ART_H)));
+        place(art, Math.floor((W - ART_W * a) / 2), Math.floor((H - ART_H * a) / 2), ART_W * a, ART_H * a);
+        var cx = Math.floor(W / u / 2) * u;   // the centre, on a whole art pixel
+        ["#ld-band-top", "#ld-band-bottom"].forEach(function (id, n) {
+          var el = document.querySelector(id);
+          place(el, 0, n ? H - 14 * u : 0, W, 14 * u);
+          el.style.backgroundSize = (2048 * u) + "px " + (14 * u) + "px";
+        });
+        place(document.querySelector("#ld-orn-top"), cx - 4 * u, 13 * u, 9 * u, 5 * u);
+        place(document.querySelector("#ld-orn-bottom"), cx - 4 * u, H - 18 * u, 9 * u, 5 * u);
+        place(document.querySelector("#ld-plate"), cx - 224 * u, H - 67 * u, 448 * u, 28 * u);
+        text(tipEl, cx - 224 * u, H - 64 * u, 448 * u, 22 * u, 11 * u, u);
+        var py = H - 27 * u, plateW = (PIPS - 1) * 18 + 24;
+        place(document.querySelector("#ld-pip-plate"), cx - Math.floor(plateW / 2) * u, py - 8 * u, plateW * u, 17 * u);
+        var x0 = cx - (PIPS - 1) * 9 * u;
+        for (var i = 0; i < PIPS; i++) {
+          var px = x0 + i * 18 * u;
+          place(pips[i], px - 5 * u, py - 5 * u, 11 * u, 11 * u);
+          place(glows[i], px - 7 * u, py - 7 * u, 15 * u, 15 * u);
+        }
+        // The title: 4 art px per font px, smaller if it would not fit.
+        var titleTop = Math.round(H / u * 0.42) * u;
+        for (var k = 4; k >= 1; k--) {
+          text(title, 0, titleTop - Math.floor(11 * k / 2) * u, 2 * cx, 11 * k * u, 11 * k * u, k * u);
+          var range = document.createRange();
+          range.selectNodeContents(title);
+          if (range.getBoundingClientRect().width <= 2 * cx - 32 * u) break;
+        }
+        text(version, 0, H - 13 * u, W - 16 * u, 11 * u, 11 * u, u);
+      }
+      function setLit(n) {
+        lit = Math.max(lit, Math.min(PIPS, n));
+        for (var i = 0; i < PIPS; i++) {
+          pips[i].src = "TemplateData/loading/pip_" + (i < lit ? "lit" : i === lit ? "active" : "dark") + ".png";
+          glows[i].style.display = i === lit ? "block" : "none";
+        }
+      }
+      window.addEventListener("resize", layout);
+      layout();
+      setLit(0);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
       var canvas = document.querySelector("#unity-canvas");
       // Keyboard input goes to the game once the player clicks it.
       canvas.addEventListener("pointerdown", function () { canvas.focus(); });
@@ -44,34 +157,36 @@
         el.style.display = "block";
       }
 
-      // The bar has two parts: the download and engine start (Unity's own progress, 0-80%), then the
-      // first scene being built (80-100%), which ends when the game calls window.bagelworldGameReady
-      // (Assets/Plugins/WebGL/BagelworldLoading.jslib). A timer stands in if that call never comes.
-      var fill = document.querySelector("#loading-fill");
-      var stage = document.querySelector("#loading-stage");
-      var loading = document.querySelector("#loading");
+      function remember(scene) {
+        if (!scene) return;
+        try { window.localStorage.setItem("bagelworld.lastScene", scene); } catch (e) {}
+      }
+
       var buildTimer = null, ready = false;
-      function setBar(fraction) { fill.style.width = Math.round(Math.min(1, fraction) * 100) + "%"; }
+      // Stages 3 and 4 from the game, and stage 0: "the player is now in this scene" (at boot and after each trip).
+      window.bagelworldLoadStage = function (stage, scene) {
+        remember(scene);
+        if (stage > 0 && !ready) setLit(stage);
+      };
       window.bagelworldGameReady = function () {
         if (ready) return;
         ready = true;
-        if (buildTimer) clearInterval(buildTimer);
-        setBar(1);
-        stage.textContent = "";
-        loading.classList.add("done");
-        setTimeout(function () { loading.style.display = "none"; }, 450);
+        if (buildTimer) clearTimeout(buildTimer);
+        setLit(PIPS);
+        screenEl.classList.add("done");
+        setTimeout(function () { screenEl.style.display = "none"; window.removeEventListener("resize", layout); }, 450);
         canvas.focus();
       };
 
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/91be7a60b83b1ec60cbde5ed0d1a4ea1.data.unityweb",
-        frameworkUrl: "Build/276c230d45b0289b16257834f20d9a10.framework.js.unityweb",
-        codeUrl: "Build/d81fb01eb8770a9c6dd24b6045a14c80.wasm.unityweb",
+        dataUrl: "Build/21deabee40e95376d42b5cd77eaee59a.data.unityweb",
+        frameworkUrl: "Build/240277fda584dad7812afde459128067.framework.js.unityweb",
+        codeUrl: "Build/5719bbb3a655ff4e97cbdb3fdbab402e.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Bagelworld",
         productName: "Bagelworld",
-        productVersion: "0.3.4",
+        productVersion: "0.3.5",
         // Render at CSS-pixel resolution. The game is pixel art at 480x270, so a high-DPI
         // backbuffer adds no detail, and with devicePixelRatio != 1 UI Toolkit pointer
         // positions are scaled wrongly in WebGL (inventory slots under the cursor miss).
@@ -81,18 +196,13 @@
           else console.log("[banner] " + message);
         },
       }, function (progress) {
-        setBar(progress * 0.8);
-        stage.textContent = progress < 0.9 ? "Downloading" : "Starting up";
+        // Unity's loader reaches 0.9 when the download is done; the rest is the engine starting.
+        if (progress >= 0.9) setLit(1);
       }).then(function () {
         if (ready) return;
-        stage.textContent = "Building the world";
-        // Creep from 80% towards 99% while the first scene loads; the game's call finishes it.
-        var built = 0.8, since = Date.now();
-        buildTimer = setInterval(function () {
-          built += (0.99 - built) * 0.04;
-          setBar(built);
-          if (Date.now() - since > 60000) window.bagelworldGameReady();   // safety net
-        }, 100);
+        setLit(2);
+        // Safety net: if the game never says it is ready, don't keep the page covered forever.
+        buildTimer = setTimeout(window.bagelworldGameReady, 60000);
       }).catch(function (message) {
         showError(message);
       });
