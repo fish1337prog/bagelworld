@@ -5,12 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Bagelworld</title>
     <script>
-      // The boot screen shows the place the last visit ended in (a UI hint the page keeps in localStorage,
-      // not game state); Fablewick on a first visit. Preloaded so it is there with the first paint.
-      var BW_SCENE = "Hub";
-      try { BW_SCENE = window.localStorage.getItem("bagelworld.lastScene") || "Hub"; } catch (e) {}
-      var BW_ART = { "Hub": "bg_hub.png", "StartingIsland": "bg_island.png" }[BW_SCENE] || "bg_fallback.png";
+      // The boot screen belongs to no island (playtest 8): the title backdrop, a painted view with the title over
+      // it, whatever place the last visit ended in. It starts dark (bg_title_dark) and brightens into the lit
+      // backdrop (bg_fallback) as the game loads. Both preloaded so they are there with the first paint.
+      var BW_SCENE = "";
+      var BW_ART = "bg_title_dark.png", BW_ART_LIT = "bg_fallback.png";
       document.write('<link rel="preload" as="image" href="TemplateData/loading/' + BW_ART + '">');
+      document.write('<link rel="preload" as="image" href="TemplateData/loading/' + BW_ART_LIT + '">');
+      document.write('<link rel="preload" as="image" href="TemplateData/loading/logo.png">');
     </script>
     <style>
       /* The game's own pixel fonts (tools/fonts): Bagel Blackletter for the title, Bagel Sans for the rest. */
@@ -26,7 +28,9 @@
       #loading { position: fixed; inset: 0; overflow: hidden; background: #10141f; transition: opacity 0.4s; }
       #loading.done { opacity: 0; pointer-events: none; }
       #loading > * { position: absolute; margin: 0; padding: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
-      #ld-art { background: #10141f no-repeat; background-size: 100% 100%; }
+      #ld-art, #ld-art-lit { background: #10141f no-repeat; background-size: 100% 100%; }
+      /* the dawn: the lit backdrop over the dark one, its opacity following the loading in a few hard steps */
+      #ld-art-lit { background-color: transparent; opacity: 0; transition: opacity 0.9s steps(6, end); }
       .ld-band { background-repeat: repeat-x; }
       #ld-band-top { background-image: url("TemplateData/loading/band_top.png"); }
       #ld-band-bottom { background-image: url("TemplateData/loading/band_bottom.png"); }
@@ -51,6 +55,7 @@
     <canvas id="unity-canvas" tabindex="-1"></canvas>
     <div id="loading">
       <div id="ld-art"></div>
+      <div id="ld-art-lit"></div>
       <div id="ld-band-top" class="ld-band"></div>
       <div id="ld-band-bottom" class="ld-band"></div>
       <img id="ld-orn-top" src="TemplateData/loading/ornament_top.png" alt="">
@@ -58,12 +63,12 @@
       <img id="ld-plate" src="TemplateData/loading/tip_plate.png" alt="">
       <div id="ld-tip" class="ld-text"></div>
       <div id="ld-pip-plate"></div>
-      <div id="ld-title" class="ld-text">Bagelworld</div>
-      <div id="ld-version" class="ld-text">v0.3.11</div>
+      <img id="ld-logo" src="TemplateData/loading/logo.png" alt="Bagelworld">
+      <div id="ld-version" class="ld-text">v0.3.12</div>
     </div>
     <div id="error"></div>
     <script src="TemplateData/loading/tips.js"></script>
-    <script src="Build/97c955714d4349963c34cd725e6410c3.loader.js"></script>
+    <script src="Build/890b3098362a1ef60fc934e7337fc837.loader.js"></script>
     <script>
       // ---------- The boot screen ----------
       // Five pips, each a real stage: 1 download, 2 engine start, 3 scene load, 4 world build (SceneBusy),
@@ -72,15 +77,23 @@
       var PIPS = 5, ART_W = 640, ART_H = 360;
       var screenEl = document.querySelector("#loading");
       var art = document.querySelector("#ld-art");
-      var title = document.querySelector("#ld-title");
+      var logo = document.querySelector("#ld-logo"), LOGO_W = 558, LOGO_H = 92;
       var tipEl = document.querySelector("#ld-tip");
       var version = document.querySelector("#ld-version");
       var pips = [], glows = [], lit = 0;
       art.style.backgroundImage = 'url("TemplateData/loading/' + BW_ART + '")';
+      var artLit = document.querySelector("#ld-art-lit");
+      artLit.style.backgroundImage = 'url("TemplateData/loading/' + BW_ART_LIT + '")';
+      var dawnAt = 0;
+      // How far the dark backdrop has brightened into the lit one, 0..1. It only ever brightens.
+      function dawn(t) {
+        dawnAt = Math.max(dawnAt, Math.min(1, t));
+        artLit.style.opacity = dawnAt.toFixed(3);
+      }
       for (var i = 0; i < PIPS; i++) {
         var g = document.createElement("img"); g.className = "ld-glow"; g.alt = ""; g.src = "TemplateData/loading/pip_glow.png";
         var p = document.createElement("img"); p.alt = ""; p.src = "TemplateData/loading/pip_dark.png";
-        screenEl.insertBefore(g, title); screenEl.insertBefore(p, title);
+        screenEl.insertBefore(g, logo); screenEl.insertBefore(p, logo);
         glows.push(g); pips.push(p);
       }
 
@@ -112,6 +125,7 @@
         var u = Math.max(1, Math.floor(Math.min(W / ART_W, H / ART_H)));
         var a = Math.max(u, Math.ceil(Math.max(W / ART_W, H / ART_H)));
         place(art, Math.floor((W - ART_W * a) / 2), Math.floor((H - ART_H * a) / 2), ART_W * a, ART_H * a);
+        place(artLit, Math.floor((W - ART_W * a) / 2), Math.floor((H - ART_H * a) / 2), ART_W * a, ART_H * a);
         var cx = Math.floor(W / u / 2) * u;   // the centre, on a whole art pixel
         ["#ld-band-top", "#ld-band-bottom"].forEach(function (id, n) {
           var el = document.querySelector(id);
@@ -130,14 +144,10 @@
           place(pips[i], px - 5 * u, py - 5 * u, 11 * u, 11 * u);
           place(glows[i], px - 7 * u, py - 7 * u, 15 * u, 15 * u);
         }
-        // The title: 4 art px per font px, smaller if it would not fit.
-        var titleTop = Math.round(H / u * 0.42) * u;
-        for (var k = 4; k >= 1; k--) {
-          text(title, 0, titleTop - Math.floor(11 * k / 2) * u, 2 * cx, 11 * k * u, 11 * k * u, k * u);
-          var range = document.createRange();
-          range.selectNodeContents(title);
-          if (range.getBoundingClientRect().width <= 2 * cx - 32 * u) break;
-        }
+        // The logo (TemplateData/loading/logo.png, drawn by tools/ui/loading_art.py), whole art pixels, its middle
+        // where the backdrop's glow is.
+        var titleMid = Math.round(H / u * 0.42) * u;
+        place(logo, cx - Math.floor(LOGO_W / 2) * u, titleMid - Math.floor(LOGO_H / 2) * u, LOGO_W * u, LOGO_H * u);
         text(version, 0, H - 13 * u, W - 16 * u, 11 * u, 11 * u, u);
       }
       function setLit(n) {
@@ -147,6 +157,7 @@
           glows[i].style.display = i === lit ? "block" : "none";
           pips[i].classList.toggle("ld-pip-active", i === lit);
         }
+        dawn(lit / PIPS);
       }
       window.addEventListener("resize", layout);
       layout();
@@ -186,13 +197,13 @@
 
       createUnityInstance(canvas, {
         arguments: [],
-        dataUrl: "Build/10116d367dec8683984be0a730e74c84.data.unityweb",
-        frameworkUrl: "Build/bb3b85b3a4277e6e8c9913809ae6a9c9.framework.js.unityweb",
-        codeUrl: "Build/d0361ecd1b46846e581d4d77b4c6ef17.wasm.unityweb",
+        dataUrl: "Build/68d4f5fd09231f2e28b216fb20fee548.data.unityweb",
+        frameworkUrl: "Build/d93fd1cbe3b2c53701a029d300fa8562.framework.js.unityweb",
+        codeUrl: "Build/25597198d4406ce00949b969c179d0b7.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Bagelworld",
         productName: "Bagelworld",
-        productVersion: "0.3.11",
+        productVersion: "0.3.12",
         // Render at CSS-pixel resolution. The game is pixel art at 480x270, so a high-DPI
         // backbuffer adds no detail, and with devicePixelRatio != 1 UI Toolkit pointer
         // positions are scaled wrongly in WebGL (inventory slots under the cursor miss).
@@ -203,6 +214,7 @@
         },
       }, function (progress) {
         // Unity's loader reaches 0.9 when the download is done; the rest is the engine starting.
+        dawn(progress / 0.9 / PIPS);   // the download brightens it up to the first pip's share
         if (progress >= 0.9) setLit(1);
       }).then(function () {
         if (ready) return;
