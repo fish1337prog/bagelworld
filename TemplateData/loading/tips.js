@@ -55,5 +55,25 @@ window.bagelworldTips = [
 {
 "tag": "fablewick",
 "text": "In Mossgrove, the Elder Lodge is a hall built inside a giant tree."
+},
+{
+"tag": "cinderpit",
+"text": "The Ore Line runs from the Silverspire mine across the sky."
+},
+{
+"tag": "cinderpit",
+"text": "The stonewrights cut Cinderpit's quarry in steps."
+},
+{
+"tag": "cinderpit",
+"text": "Every furnace in the isles is built to the Old Smeltery's plans."
+},
+{
+"tag": "cinderpit",
+"text": "Clay lies along the banks of Claypool, beside the quarry."
+},
+{
+"tag": "cinderpit",
+"text": "In Cinderpit's quarry, broken rocks come back somewhere new."
 }
 ];
